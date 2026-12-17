@@ -37,8 +37,10 @@ spec:
               subPath: nginx.conf   
           resources:
             requests:
-              memory: "128Mi"
-              cpu: "250m"
+              cpu: '250m'
+              memory: '256Mi'
+              ephemeral-storage: '1Gi'
             limits:
-              memory: "256Mi"
-              cpu: "500m"  
+              cpu: '500m'
+              memory: '256Mi'
+              ephemeral-storage: '1Gi'
