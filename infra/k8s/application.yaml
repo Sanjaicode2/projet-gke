@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/Sanjaicode2/projet-gke.git
     targetRevision: main
-    path: k8s
+    path: infra/k8s
   destination:
     server: https://kubernetes.default.svc
     namespace: default
