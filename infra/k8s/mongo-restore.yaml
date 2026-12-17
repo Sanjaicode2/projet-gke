@@ -21,7 +21,8 @@ spec:
           echo "Décompression du dump..."
           gunzip /tmp/dump.gz
           echo "Restauration de la base de données..."
-          mongorestore --drop --uri="mongodb://${MONGODB_USER}:${MONGODB_PASSWORD}@${MONGODB_HOST}" --archive="/tmp/dump"
+          # admin.* et config.* = bases internes de Mongo : mongorestore refuse de les restaurer
+          mongorestore --drop --nsExclude='admin.*' --nsExclude='config.*' --uri="mongodb://${MONGODB_USER}:${MONGODB_PASSWORD}@${MONGODB_HOST}" --archive="/tmp/dump"
         env:
         - name: MONGODB_PASSWORD
           valueFrom:
