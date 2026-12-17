@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cronjob-mongodb
+  namespace: default
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-mongodb
+spec:
+  schedule: '0 3 * * 0'   # tous les dimanches à 3h UTC
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          # Workload Identity : le KSA cronjob-mongodb a le droit d'écrire dans le bucket,
+          # gcloud/gsutil récupèrent les credentials automatiquement (pas de clé JSON).
+          serviceAccountName: cronjob-mongodb
+          imagePullSecrets:
+            - name: docker-hub-secret
+          containers:
+            - name: mongodb-backup
+              image: svaratharajah/projet-gke:backup
+              command:
+                - '/bin/sh'
+                - '-c'
+                - |
+                  echo "Création du dump..."
+                  mongodump --uri="mongodb://${MONGODB_USER}:${MONGODB_PASSWORD}@${MONGODB_HOST}" --archive="/tmp/dump.gz" --gzip
+                  echo "Dump créé !"
+                  echo "Upload dump on GCS..."
+                  gsutil cp -r /tmp/dump.gz gs://${BUCKET}
+                  echo "Upload finished !"
+              env:
+                - name: MONGODB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: mongodb
+                      key: mongodb-root-password
+                - name: MONGODB_USER
+                  value: root
+                - name: MONGODB_HOST
+                  value: mongodb-headless:27017
+                - name: BUCKET
+                  value: backup-mongodb-projet-gke-dyma-2514

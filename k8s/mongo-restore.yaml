@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mongodb-restore
+spec:
+  template:
+    spec:
+      # Workload Identity (voir backup-cronjob.yaml) : pas de clé JSON
+      serviceAccountName: cronjob-mongodb
+      imagePullSecrets:
+        - name: docker-hub-secret
+      containers:
+      - name: mongodb-restore
+        image: svaratharajah/projet-gke:backup
+        command:
+        - "/bin/sh"
+        - "-c"
+        - |
+          echo "Téléchargement du dernier dump depuis GCS..."
+          gsutil cp gs://${BUCKET}/dump.gz /tmp/dump.gz
+          echo "Décompression du dump..."
+          gunzip /tmp/dump.gz
+          echo "Restauration de la base de données..."
+          mongorestore --drop --uri="mongodb://${MONGODB_USER}:${MONGODB_PASSWORD}@${MONGODB_HOST}" --archive="/tmp/dump"
+        env:
+        - name: MONGODB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mongodb
+              key: mongodb-root-password
+        - name: MONGODB_HOST
+          value: mongodb-0.mongodb-headless.default
+        - name: MONGODB_USER
+          value: root
+        - name: BUCKET
+          value: backup-mongodb-projet-gke-dyma-2514
+      restartPolicy: OnFailure

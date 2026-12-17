@@ -1,0 +1,14 @@
+# Dépendances / builds
+node_modules/
+dist/
+
+# Secrets : ne jamais pousser sur GitHub
+service-account.json
+*.pem
+*.key
+.env
+.env.*
+
+# Divers
+.DS_Store
+*.log
