@@ -28,7 +28,7 @@ spec:
             name: nginx-configmap
       containers:
         - name: frontend-containers
-          image: svaratharajah/projet-gke:frontend
+          image: svaratharajah/projet-gke:frontend-8c41e4f
           ports:
             - containerPort: 80
           volumeMounts:

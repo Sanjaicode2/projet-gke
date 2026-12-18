@@ -24,7 +24,7 @@ spec:
         - name: docker-hub-secret
       containers:
         - name: node-container
-          image: svaratharajah/projet-gke:node-v2
+          image: svaratharajah/projet-gke:node-8c41e4f
           ports:
             - containerPort: 80
           env:
