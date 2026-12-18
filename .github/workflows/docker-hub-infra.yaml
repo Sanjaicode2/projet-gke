@@ -1,0 +1,73 @@
+name: Construire et pousser les images Docker sur Docker Hub et mettre à jour le répertoire infra pour déclencher Argo CD
+
+on:
+  push:
+    branches:
+      - main
+    # Mono-repo : on ne rebuild que si le code (ou ce workflow) change.
+    # Un changement uniquement dans infra/ ne relance pas les builds.
+    paths:
+      - 'code/**'
+      - '.github/workflows/docker-hub-infra.yaml'
+
+jobs:
+  build_and_push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: frontend
+            directory: ./code/frontend
+            image: svaratharajah/projet-gke
+            tag: frontend
+          - name: api-node
+            directory: ./code/node
+            image: svaratharajah/projet-gke
+            tag: node
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v7
+
+      - name: Obtenir le hash du dernier commit pour le tag des nouvelles images
+        run: echo "VERSION=$(echo $GITHUB_SHA | cut -c1-7)" >> $GITHUB_ENV
+
+      - name: Connexion à Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_LOGIN }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+
+      - name: Construire et pousser l'image ${{ matrix.name }}
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.directory }}
+          file: ${{ matrix.directory }}/Dockerfile
+          push: true
+          # Un seul repo Docker Hub pour les 2 images : le tag porte le nom (frontend-<hash>, node-<hash>)
+          tags: ${{ matrix.image }}:${{ matrix.tag }}-${{ env.VERSION }}
+
+  update_k8s:
+    needs: build_and_push
+    runs-on: ubuntu-latest
+    # Mono-repo : pas besoin de clé SSH, le GITHUB_TOKEN suffit pour pousser dans ce même repo.
+    # (Un push fait avec le GITHUB_TOKEN ne relance pas les workflows : pas de boucle.)
+    permissions:
+      contents: write
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v7
+
+      - name: Mettre à jour les déploiements Kubernetes
+        run: |
+          cd infra/k8s
+          NEW_TAG=$(echo $GITHUB_SHA | cut -c1-7)
+          sed -i "s|svaratharajah/projet-gke:frontend[a-zA-Z0-9_.-]*|svaratharajah/projet-gke:frontend-${NEW_TAG}|g" frontend-deployment.yaml
+          sed -i "s|svaratharajah/projet-gke:node[a-zA-Z0-9_.-]*|svaratharajah/projet-gke:node-${NEW_TAG}|g" api-deployment.yaml
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Mise à jour des versions des images dans les déploiements Kubernetes à $NEW_TAG"
+          # Si un autre commit est arrivé sur main pendant le build, on se remet à jour avant de pousser
+          git pull --rebase origin main
+          git push origin main
