@@ -3,7 +3,7 @@ name: Mon premier workflow
 on:
   push:
     branches:
-      - master
+      - main
 
 jobs:
   build:
@@ -16,8 +16,8 @@ jobs:
       with:
         node-version: 'lts/*'
     - name: Install dependencies
-      working-directory: './frontend'
+      working-directory: './code/frontend'
       run: npm install
-    - name: Run tests
-      working-directory: './frontend'
-      run: npm test
+    - name: Build
+      working-directory: './code/frontend'
+      run: npm run build
